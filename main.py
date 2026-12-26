@@ -33,7 +33,7 @@ def extract_repo_time():
     assert time_text_re, "repo time_date match failed"
     time_date = parser.parse(time_text_re.group(1))
     time_date = time_date.replace(tzinfo=tz.tzutc())
-    return time_date
+    return time_date, github_api_response
 
 
 def extract_installer_version():
@@ -98,7 +98,7 @@ def generate_release_note():
 
 def main():
     official_time = extract_official_time()
-    repo_time = extract_repo_time()
+    repo_time, latest_release = extract_repo_time()
     updated = official_time > repo_time
     if not updated:
         print("version is up to date")
@@ -108,8 +108,15 @@ def main():
         sha256()
         print(state)
 
-        generate_release_note()
-        os.rename("build/weixin.exe", f"build/weixin_{state['version']}.exe")
+        if (
+            latest_release["tag_name"] == f"v{state['version']}"
+            or state["SHA256"] in latest_release["body"]
+        ):
+            print("version is up to date")
+            updated = False
+        else:
+            generate_release_note()
+            os.rename("build/weixin.exe", f"build/weixin_{state['version']}.exe")
 
     github_output = os.getenv("GITHUB_OUTPUT")
     if github_output:
